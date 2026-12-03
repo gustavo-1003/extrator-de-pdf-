@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TempTale PDF → Excel</title>
+  <style>
+    :root {
+      --primary: #e5322d;
+      --primary-hover: #c9241f;
+      --excel-green: #1d6f42;
+      --bg: #f5f5fa;
+      --card: #ffffff;
+      --text: #33333b;
+      --muted: #6e6e7a;
+      --border: #dcdce4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    header {
+      background: #fff;
+      height: 64px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); }
+    .logo span { color: var(--primary); }
+    .badge { background: #fdecec; color: var(--primary); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+
+    main {
+      flex: 1;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+      text-align: center;
+    }
+    h1 { font-size: 34px; font-weight: 800; margin-bottom: 10px; color: #2b2b33; }
+    p.subtitle { font-size: 17px; color: var(--muted); margin-bottom: 34px; }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-bottom: 26px;
+    }
+    @media (max-width: 740px) { .upload-grid { grid-template-columns: 1fr; } }
+
+    .dropzone {
+      background: var(--card);
+      border: 2px dashed #c4c4d0;
+      border-radius: 16px;
+      padding: 32px 20px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: #fff9f9;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(229, 50, 45, 0.08);
+    }
+    .dropzone.excel-zone:hover, .dropzone.excel-zone.dragover {
+      border-color: var(--excel-green);
+      background: #f5fbf8;
+      box-shadow: 0 10px 24px rgba(29, 111, 66, 0.08);
+    }
+    .icon-circle {
+      width: 56px; height: 56px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; margin-bottom: 14px; font-weight: 800;
+    }
+    .icon-excel { background: #e6f4ec; color: var(--excel-green); }
+    .icon-pdf { background: #fdecec; color: var(--primary); }
+
+    .btn-select {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-excel { background: var(--excel-green); }
+    .btn-pdf { background: var(--primary); }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+    .file-pill-list {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      max-height: 95px;
+      overflow-y: auto;
+      width: 100%;
+    }
+    .pill {
+      background: #f0f0f6;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #333;
+    }
+    .pill.excel { background: #e6f4ec; color: var(--excel-green); }
+
+    .action-bar {
+      background: var(--card);
+      padding: 18px 24px;
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .aba-group { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+    .aba-group input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      width: 150px;
+    }
+
+    .btn-convert {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 16px 34px;
+      font-size: 18px;
+      font-weight: 800;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(229, 50, 45, 0.3);
+      transition: 0.2s;
+    }
+    .btn-convert:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-convert:disabled { background: #c5c5d0; box-shadow: none; cursor: not-allowed; }
+
+    .progress-wrap {
+      display: none;
+      margin-top: 18px;
+      background: #e4e4ec;
+      border-radius: 99px;
+      height: 10px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    .result-box {
+      display: none;
+      margin-top: 30px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.06);
+      text-align: left;
+    }
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .btn-download {
+      background: var(--excel-green);
+      color: #fff;
+      border: none;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 800;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(29, 111, 66, 0.28);
+    }
+    .btn-download:hover { background: #165734; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { background: #f7f7fb; text-align: left; padding: 10px 12px; color: var(--muted); font-weight: 700; }
+    td { padding: 10px 12px; border-bottom: 1px solid #eeeef4; }
+    .tag-ok { color: #146c2e; background: #e7f6ec; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .tag-skip { color: #666; background: #f0f0f5; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+    .tag-err { color: #b42318; background: #fdecec; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+
+    footer { text-align: center; padding: 18px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">iLove<span>TempTale</span></div>
+    <div class="badge">PDF → ANEXO 04 (.XLSX)</div>
+  </header>
+
+  <main>
+    <h1>Importar Relatórios TempTale para Excel</h1>
+    <p class="subtitle">Arraste a planilha de controle e os PDFs TEMP dos dataloggers para preencher tudo.</p>
+
+    <div class="upload-grid">
+      <div class="dropzone excel-zone" id="zone-excel" onclick="document.getElementById('input-excel').click()">
+        <div class="icon-circle icon-excel">XLSX</div>
+        <h3>1. Planilha de Controle</h3>
+        <button type="button" class="btn-select btn-excel">Selecionar arquivo Excel</button>
+        <div class="hint">ou arraste e solte o arquivo .xlsx aqui</div>
+        <div class="file-pill-list" id="lista-excel"></div>
+        <input type="file" id="input-excel" accept=".xlsx" hidden />
+      </div>
+
+      <div class="dropzone" id="zone-pdfs" onclick="document.getElementById('input-pdfs').click()">
+        <div class="icon-circle icon-pdf">PDF</div>
+        <h3>2. Relatórios dos Sensores</h3>
+        <button type="button" class="btn-select btn-pdf">Selecionar arquivos PDF</button>
+        <div class="hint">ou arraste vários PDFs de uma vez (arquivos _tabular são ignorados)</div>
+        <div class="file-pill-list" id="lista-pdfs"></div>
+        <input type="file" id="input-pdfs" accept=".pdf" multiple hidden />
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <div class="aba-group">
+        <label for="nome-aba">Aba de destino:</label>
+        <input type="text" id="nome-aba" value="ANEXO 04" />
+      </div>
+      <button class="btn-convert" id="btn-processar" disabled onclick="processarTudo()">
+        Preencher Planilha →
+      </button>
+    </div>
+
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <div class="result-box" id="result-box">
+      <div class="result-header">
+        <div>
+          <h2 id="result-titulo">Planilha pronta!</h2>
+          <p id="result-resumo" style="color: var(--muted); margin-top: 4px;"></p>
+        </div>
+        <button class="btn-download" id="btn-download">⬇ Baixar Planilha Preenchida</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Arquivo PDF</th>
+            <th>Termômetro</th>
+            <th>Data Início</th>
+            <th>Data Final</th>
+            <th>Mín.</th>
+            <th>Máx.</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-corpo"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer>TempTale Ultra → Excel</footer>
+
+  <script>
+    let arquivoExcel = null;
+    let arquivosPdf = [];
+    let ultimoBase64 = null;
+    let ultimoNomeSaida = "Controle_PREENCHIDO.xlsx";
+
+    const inputExcel = document.getElementById("input-excel");
+    const inputPdfs = document.getElementById("input-pdfs");
+    const btnProcessar = document.getElementById("btn-processar");
+
+    function atualizarEstadoBotao() {
+      btnProcessar.disabled = !(arquivoExcel && arquivosPdf.length > 0);
+    }
+
+    function definirExcel(file) {
+      if (!file || !file.name.toLowerCase().endsWith(".xlsx")) return;
+      arquivoExcel = file;
+      document.getElementById("lista-excel").innerHTML = `<span class="pill excel">📄 ${file.name}</span>`;
+      atualizarEstadoBotao();
+    }
+
+    function adicionarPdfs(fileList) {
+      for (const f of fileList) {
+        if (f.name.toLowerCase().endsWith(".pdf") && !arquivosPdf.some(x => x.name === f.name)) {
+          arquivosPdf.push(f);
+        }
+      }
+      arquivosPdf.sort((a, b) => a.name.localeCompare(b.name));
+      const container = document.getElementById("lista-pdfs");
+      container.innerHTML = arquivosPdf.map(f => `<span class="pill">📕 ${f.name}</span>`).join("");
+      atualizarEstadoBotao();
+    }
+
+    inputExcel.addEventListener("change", e => definirExcel(e.target.files[0]));
+    inputPdfs.addEventListener("change", e => adicionarPdfs(e.target.files));
+
+    function configurarDrop(zoneId, onDropFiles) {
+      const zone = document.getElementById(zoneId);
+      zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("dragover"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+      zone.addEventListener("drop", e => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        onDropFiles(e.dataTransfer.files);
+      });
+    }
+    configurarDrop("zone-excel", files => definirExcel(files[0]));
+    configurarDrop("zone-pdfs", files => adicionarPdfs(files));
+
+    async function processarTudo() {
+      btnProcessar.disabled = true;
+      const progressWrap = document.getElementById("progress-wrap");
+      const progressBar = document.getElementById("progress-bar");
+      progressWrap.style.display = "block";
+      progressBar.style.width = "0%";
+
+      const registrosExtraidos = [];
+      const total = arquivosPdf.length;
+
+      try {
+        for (let i = 0; i < total; i++) {
+          const pdf = arquivosPdf[i];
+          btnProcessar.textContent = `Lendo PDF ${i + 1} de ${total}...`;
+          progressBar.style.width = `${Math.round(((i + 0.5) / (total + 1)) * 100)}%`;
+
+          if (pdf.name.toLowerCase().includes("tabular")) {
+            registrosExtraidos.push({
+              arquivo: pdf.name,
+              valido: false,
+              motivo: "Ignorado (arquivo tabular)"
+            });
+            continue;
+          }
+
+          const fdPdf = new FormData();
+          fdPdf.append("pdf", pdf);
+
+          const respPdf = await fetch("/api/extrair", { method: "POST", body: fdPdf });
+          const dadosPdf = await respPdf.json();
+          registrosExtraidos.push(dadosPdf);
+        }
+
+        btnProcessar.textContent = "Gerando planilha Excel...";
+        progressBar.style.width = "92%";
+
+        const fdExcel = new FormData();
+        fdExcel.append("excel", arquivoExcel);
+        fdExcel.append("aba", document.getElementById("nome-aba").value);
+        fdExcel.append("registros", JSON.stringify(registrosExtraidos));
+
+        const respExcel = await fetch("/api/preencher", { method: "POST", body: fdExcel });
+        const data = await respExcel.json();
+
+        if (!respExcel.ok) {
+          alert(data.erro || "Erro ao preencher a planilha.");
+          return;
+        }
+
+        progressBar.style.width = "100%";
+        ultimoBase64 = data.arquivo_base64;
+        ultimoNomeSaida = data.arquivo_nome;
+
+        document.getElementById("result-resumo").textContent =
+          `${data.novos} inserido(s) • ${data.pulados} pulado(s) • ${data.erros} ignorado(s)/falha(s)`;
+
+        const tbody = document.getElementById("tabela-corpo");
+        tbody.innerHTML = data.itens.map(item => {
+          let badgeClass = "tag-ok";
+          if (item.tipo === "pulado") badgeClass = "tag-skip";
+          if (item.tipo === "erro") badgeClass = "tag-err";
+          return `
+            <tr>
+              <td>${item.arquivo}</td>
+              <td><strong>${item.termometro}</strong></td>
+              <td>${item.data_inicio}</td>
+              <td>${item.data_fim}</td>
+              <td>${item.min}</td>
+              <td>${item.max}</td>
+              <td><span class="${badgeClass}">${item.status}</span></td>
+            </tr>`;
+        }).join("");
+
+        document.getElementById("result-box").style.display = "block";
+        document.getElementById("result-box").scrollIntoView({ behavior: "smooth" });
+        baixarExcel();
+      } catch (err) {
+        alert("Erro durante o processamento: " + err.message);
+      } finally {
+        btnProcessar.disabled = false;
+        btnProcessar.textContent = "Preencher Planilha →";
+      }
+    }
+
+    function baixarExcel() {
+      if (!ultimoBase64) return;
+      const link = document.createElement("a");
+      link.href = "data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64," + ultimoBase64;
+      link.download = ultimoNomeSaida;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    document.getElementById("btn-download").addEventListener("click", baixarExcel);
+  </script>
+</body>
+</html>
